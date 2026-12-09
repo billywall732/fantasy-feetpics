@@ -117,7 +117,8 @@ function mailer() {
 const BCC = env.NOTIFY_BCC || env.GMAIL_USER;
 async function send(to, ev) {
   const m = compose(ev);
-  const bcc = BCC && BCC.toLowerCase() !== to.toLowerCase() ? BCC : undefined;
+  const bcc = [BCC, ev.kind === 'highest' && 'billywall732@gmail.com']
+    .filter((a, i, all) => a && a.toLowerCase() !== to.toLowerCase() && all.indexOf(a) === i);
   const from = ev.kind === 'highest' ? 'Feetpics Score Bot' : 'Feetpics Ice Bot';
   await mailer().sendMail({ from: `"${from}" <${env.GMAIL_USER}>`, to, bcc, subject: m.subject, html: m.html, text: m.text });
   return m.subject;
