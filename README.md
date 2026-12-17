@@ -105,6 +105,24 @@ Both sites have a **Refresh now** button next to "Updated X min ago". It asks a 
 - After a press, the page checks `version.json` every 15 seconds and reloads when the new data is live.
 - The Worker's address goes in `league.config.json` → `refreshUrl`; with it empty, the button is hidden.
 
+## Planned: playoffs
+
+Not built yet. The site only models regular-season weeks (`build.mjs` skips `w > regWeeks`), so playoff weeks
+have no matchups. Found 2026-12-17 when the Matchups tab crashed on week 14; patched by falling back to the
+last regular-season week.
+
+To build:
+- Playoff data model: each matchup is scored over **two weeks** (both weeks added together).
+- A **winners bracket** and a **losers bracket**, tracked separately.
+- Matchups tab handles playoff weeks; header no longer says "Week 14 of 13".
+- A section that draws both brackets with per-week scores, two-week totals, who advances, and live state.
+- Check ice penalties (`ice.playoffMultiplier`) still line up with two-week matchups.
+
+Open questions: teams per bracket and byes; whether ESPN gives both weeks per matchup or we sum two
+`matchupPeriodId`s; whether losers-bracket results feed punishments.
+
+Tracked in Notion: Billy HQ → Idea Backlog → "Fantasy Football: playoff tracking and bracket view".
+
 ## Ice penalties
 
 Worked out from ESPN scores in `build.mjs`: one ice penalty for the lowest team score of each NFL week

@@ -1668,7 +1668,8 @@ function renderHighsLows() {
 /* ---------- Matchups ---------- */
 const playedWeeks = Object.keys(D.matchups).map(Number).sort((a, b) => a - b);
 const futureWeeks = Object.keys(D.upcoming).map(Number).sort((a, b) => a - b);
-let curWeek = L.currentWeek;
+// After the regular season ends (playoff weeks) currentWeek has no matchups, so fall back to the last one.
+let curWeek = [...playedWeeks, ...futureWeeks].includes(L.currentWeek) ? L.currentWeek : playedWeeks.at(-1);
 function renderWeekbar() {
   $('weekbar').innerHTML = '<span class="note" style="margin-right:6px">Week</span>' + [...playedWeeks, ...futureWeeks].map((w) =>
     `<button aria-pressed="${w === curWeek}" data-w="${w}" class="${futureWeeks.includes(w) ? 'future' : w === L.currentWeek ? 'live' : ''}">${w === L.currentWeek ? '<span class="live-dot"></span>' : ''}${w}</button>`).join('');
