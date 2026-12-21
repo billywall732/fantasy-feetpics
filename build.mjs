@@ -272,6 +272,91 @@ for (const m of cur.schedule.filter((m) => m.matchupPeriodId > currentWeek && m.
   (upcoming[m.matchupPeriodId] ??= []).push({ home: m.home.teamId, away: m.away.teamId });
 }
 
+// ---------- Playoffs ----------
+// ESPN's playoff matchups (the winners bracket, and the consolation ladder, which this league plays as a toilet
+// bowl) run over playoffMatchupPeriodLength scoring weeks, so a game's score is its weeks added together.
+// Round 2 only exists in ESPN once round 1 ends; until then it is projected from round 1 (winners vs winners).
+// Luck keeps counting through the playoffs, once per finished matchup, on the two-week totals (playoffs.luck).
+const playoffs = (() => {
+  const sch = cur.settings.scheduleSettings;
+  const periods = Object.entries(sch.matchupPeriods).filter(([p]) => Number(p) > regWeeks).sort((x, y) => x[0] - y[0]);
+  if (!periods.length || !cur.schedule.some((m) => m.matchupPeriodId > regWeeks && m.away)) return null;
+  const sum = (a) => a.reduce((x, y) => x + y, 0);
+  const rounds = [];
+  periods.forEach(([p, sps], i) => {
+    const sched = cur.schedule.filter((m) => m.matchupPeriodId === Number(p) && m.away);
+    const boxSp = [...sps].reverse().find((sp) => box[sp]); // the latest box score holds every week's points so far
+    const started = NOW >= (weekSpans[sps[0]]?.first ?? Infinity);
+    const bySide = (m, x) => {
+      const pb = box[boxSp]?.find((g) => g.matchupPeriodId === Number(p) && g.home.teamId === m.home.teamId)?.[x]?.pointsByScoringPeriod ?? {};
+      const scores = sps.map((sp) => (pb[sp] == null ? null : r2(pb[sp])));
+      return { id: m[x === 'home' ? 'home' : 'away'].teamId, seed: team[m[x].teamId].seed, scores, total: r2(sum(scores.map((v) => v ?? 0))) };
+    };
+    let games = sched.map((m) => {
+      const win = m.winner === 'HOME' ? m.home.teamId : m.winner === 'AWAY' ? m.away.teamId : null;
+      const prob = box[boxSp]?.find((g) => g.matchupPeriodId === Number(p) && g.home.teamId === m.home.teamId)?.home.winProbability;
+      return { bracket: String(m.playoffTierType).startsWith('LOSERS') ? 'consolation' : 'winners', sides: [bySide(m, 'home'), bySide(m, 'away')], winner: win, prob: win || prob == null ? null : Math.round(prob * 100) };
+    });
+    if (!games.length && i > 0) {
+      // Projected pairings from the round before: winners vs winners, losers vs losers.
+      const prev = rounds[i - 1].games;
+      const pick = (g, want) => {
+        const id = g.winner && (want === 'W' ? g.winner : g.sides.find((s) => s.id !== g.winner).id);
+        return id ? { id, seed: team[id].seed, scores: sps.map(() => null), total: null } : { ref: g.sides.map((s) => s.id), want };
+      };
+      for (const bracket of ['winners', 'consolation']) {
+        const g2 = prev.filter((g) => g.bracket === bracket);
+        if (g2.length !== 2) continue;
+        games.push({ bracket, ...(bracket === 'winners' ? { title: true } : {}), placeholder: true, sides: [pick(g2[0], 'W'), pick(g2[1], 'W')], winner: null, prob: null });
+        if (bracket === 'consolation') games.push({ bracket, bowl: true, placeholder: true, sides: [pick(g2[0], 'L'), pick(g2[1], 'L')], winner: null, prob: null });
+      }
+    } else if (i > 0) {
+      // ESPN's own round 2: the title game is the winners-bracket game between two round-1 winners; the toilet bowl pairs the round-1 consolation losers.
+      const prev = rounds[i - 1].games;
+      const adv = (bracket, w) => new Set(prev.filter((g) => g.bracket === bracket && g.winner).map((g) => (w ? g.winner : g.sides.find((s) => s.id !== g.winner).id)));
+      const top = adv('winners', true), low = adv('consolation', false);
+      for (const g of games) {
+        if (g.bracket === 'winners' && g.sides.every((s) => top.has(s.id))) g.title = true;
+        if (g.bracket === 'consolation' && g.sides.every((s) => low.has(s.id))) g.bowl = true;
+      }
+    }
+    const state = games.length && games.every((g) => g.winner) ? 'final' : started ? 'live' : 'upcoming';
+    rounds.push({ round: i + 1, matchupPeriod: Number(p), weeks: sps, state, games });
+  });
+  const finalGame = (k) => rounds.flatMap((r) => r.games).find((g) => g[k] && g.winner);
+  const title = finalGame('title'), bowl = finalGame('bowl');
+  const other = (g) => g.sides.find((s) => s.id !== g.winner).id;
+
+  // Luck over the finished rounds: all-play on two-week totals, plus the opponent and zero-starter shifts (same
+  // formula as the regular season; a two-week total's spread, 2.1 * sqrt(projection), is about sqrt(2) wider).
+  const luck = {};
+  for (const r of rounds.filter((r) => r.state === 'final')) {
+    const info = {};
+    for (const g of r.games) for (const s of g.sides) {
+      let proj = 0, lost = 0;
+      for (const sp of r.weeks) {
+        const side = box[sp]?.flatMap((x) => [x.home, x.away]).find((x) => x.teamId === s.id);
+        for (const e of (side?.rosterForCurrentScoringPeriod.entries ?? []).filter((e) => isStarter(e.lineupSlotId))) { proj += projOf(e); if (pts(e) === 0) lost += projOf(e); }
+      }
+      info[s.id] = { S: s.total, proj, lost };
+    }
+    for (const g of r.games) for (const [me, op] of [g.sides, [...g.sides].reverse()]) {
+      const a = info[me.id], o = info[op.id], sd = spreadFor(Math.max(1, o.proj)), win = normCdf((a.S - o.S) / sd);
+      const beat = Object.entries(info).filter(([id]) => Number(id) !== me.id).reduce((n, [, x]) => n + (a.S > x.S ? 1 : a.S === x.S ? 0.5 : 0), 0) / (Object.keys(info).length - 1);
+      const l = (luck[me.id] ??= [0, 0, 0]);
+      l[0] += (g.winner === me.id ? 1 : 0) - beat;
+      l[1] += win - normCdf((a.S - o.proj) / sd);
+      l[2] += win - normCdf((a.S + a.lost - o.S) / sd);
+    }
+  }
+  const pot = config.leagueFee ? config.leagueFee * teams.length : null;
+  return {
+    rounds, luck,
+    prizes: !PUBLIC && config.prizes ? { pot, ...config.prizes } : null,
+    champion: title ? title.winner : null, runnerUp: title ? other(title) : null, lastPlace: bowl ? other(bowl) : null,
+  };
+})();
+
 // All-play record, luck, and power rankings as of a given week.
 function seasonStats(throughWeek) {
   const weeks = doneWeeks.filter((w) => w <= throughWeek);
@@ -325,8 +410,8 @@ for (const t of teams) {
     allPlay: `${s.apW}-${s.apL}${s.apT ? '-' + s.apT : ''}`,
     allPlayPct: r2(s.apW / (s.apW + s.apL + s.apT)),
     expectedWins: r1(s.expected),
-    luck: r1(s.luck),
-    luckParts: [r1(s.luckBase), r1(s.luckOpp), r1(s.luckOwn)],
+    luck: r1(s.luck + (playoffs?.luck[t.id] ?? [0]).reduce((x, y) => x + y, 0)),
+    luckParts: [r1(s.luckBase + (playoffs?.luck[t.id]?.[0] ?? 0)), r1(s.luckOpp + (playoffs?.luck[t.id]?.[1] ?? 0)), r1(s.luckOwn + (playoffs?.luck[t.id]?.[2] ?? 0))],
     avg: r1(s.avg),
     high: r2(s.high),
     low: r2(s.low),
@@ -1414,6 +1499,7 @@ const model = {
   moves: moves.slice(0, 40).map((m) => ({ ...m, adds: m.adds.map(({ name, pos }) => ({ name, pos })), drops: m.drops.map(({ name, pos }) => ({ name, pos })) })),
   wire,
   awards,
+  playoffs: playoffs && { ...playoffs, luck: undefined },
   awardsAllTime,
   luckAllTime,
   seasons,
