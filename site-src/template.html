@@ -1312,10 +1312,12 @@ $('league-name').textContent = L.name;
 $('eyebrow').textContent = `${L.season} season · ${L.size}-team PPR`;
 const playoffStart = L.regWeeks + 1;
 // Two facts, then "Updated X ago" and Refresh now kept together so they wrap as one
-$('meta').innerHTML = [
-  `🏈 Week ${L.currentWeek} of ${L.regWeeks}`,
-  `🗓️ Playoffs start week ${playoffStart}`,
-].map((s) => `<span>${esc(s)}</span>`).join('') + '<div class="status"><button type="button" class="fresh" id="fresh" title="Check for newer scores"></button><button type="button" class="fresh refresh-now" id="refreshNow" hidden>⚡ Refresh now</button></div><span class="refresh-msg" id="refreshMsg" role="status" aria-live="polite" hidden></span>';
+// Once the playoffs start, show the round (weeks 14-15, ...) instead of "Week 14 of 13"
+const poRound = L.currentWeek > L.regWeeks ? PO?.rounds.find((r) => r.state !== 'final') : null;
+$('meta').innerHTML = (L.currentWeek > L.regWeeks
+  ? [poRound ? `🏆 Playoffs · Round ${poRound.round}` : '🏆 Playoffs', poRound && `🗓️ Weeks ${poRound.weeks.join('–')}`]
+  : [`🏈 Week ${L.currentWeek} of ${L.regWeeks}`, `🗓️ Playoffs start week ${playoffStart}`]
+).filter(Boolean).map((s) => `<span>${esc(s)}</span>`).join('') + '<div class="status"><button type="button" class="fresh" id="fresh" title="Check for newer scores"></button><button type="button" class="fresh refresh-now" id="refreshNow" hidden>⚡ Refresh now</button></div><span class="refresh-msg" id="refreshMsg" role="status" aria-live="polite" hidden></span>';
 // How fresh the data is, refreshed every minute.
 function ago(ms) {
   const m = Math.round((Date.now() - ms) / 60000);
@@ -2425,7 +2427,7 @@ function renderPunishWatch() {
 /* ---------- History ---------- */
 function renderHistory() {
   const done = D.seasons.filter((s) => s.complete).reverse();
-  $('banners').innerHTML = `<div class="panel banner pending lift"><i class="emoji trophy" aria-hidden="true" style="opacity:.35">🏆</i><span class="yr">${L.season}</span><strong>To be decided</strong><small>Playoffs start week ${playoffStart}. ${esc(D.teams[0].name)} (${esc(D.teams[0].owner)}) holds the 1 seed.</small></div>`
+  $('banners').innerHTML = `<div class="panel banner pending lift"><i class="emoji trophy" aria-hidden="true" style="opacity:.35">🏆</i><span class="yr">${L.season}</span><strong>To be decided</strong><small>Playoffs ${L.currentWeek > L.regWeeks ? 'are under way' : `start week ${playoffStart}`}. ${esc(D.teams[0].name)} (${esc(D.teams[0].owner)}) holds the 1 seed.</small></div>`
     + done.map((s) => `<div class="panel banner won lift"><i class="emoji trophy" aria-hidden="true">🏆</i><span class="yr">${s.year}</span><strong class="champ">${crown(null, 'Champion')}${esc(s.champion.owner)}</strong>
     <small>${esc(s.champion.name)}${s.finalScore ? ` beat ${esc(s.runnerUp.name)} (${esc(s.runnerUp.owner)}) ${f2(s.finalScore.champ)} to ${f2(s.finalScore.runner)} in the two-week final.` : ''}</small></div>`).join('');
 
