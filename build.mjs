@@ -214,11 +214,13 @@ for (const [wk, games] of Object.entries(box)) {
         tw.optimal = r2(optimal(entries));
         tw.bench = r2(bench.reduce((s, e) => s + pts(e), 0));
         tw.proj = r2(starters.reduce((s, e) => s + projOf(e), 0));
+        tw.zeros = starters.filter((e) => pts(e) === 0).length;
+        tw.lost = r2(starters.filter((e) => pts(e) === 0).reduce((s, e) => s + projOf(e), 0)); // projected points of starters who scored 0 (out)
         tw.top3 = starters.slice(0, 3).map((e) => ({ ...who(e), pct: r1((pts(e) / tw.score) * 100) }));
         tw.worst = who(starters.at(-1));
         tw.bestBench = bench.length ? who(bench[0]) : null;
         for (const e of entries.filter((e) => isStarter(e.lineupSlotId))) {
-          playerWeeks.push({ week: w, teamId: side.teamId, name: e.playerPoolEntry.player.fullName, pos: POS[e.playerPoolEntry.player.defaultPositionId], pro: PRO[e.playerPoolEntry.player.proTeamId] ?? '', pts: r2(e.playerPoolEntry.appliedStatTotal || 0) });
+          playerWeeks.push({ week: w, teamId: side.teamId, name: e.playerPoolEntry.player.fullName, pos: POS[e.playerPoolEntry.player.defaultPositionId], pro: PRO[e.playerPoolEntry.player.proTeamId] ?? '', pts: r2(e.playerPoolEntry.appliedStatTotal || 0), proj: r2(projOf(e)) });
         }
       }
     }
@@ -271,7 +273,17 @@ function seasonStats(throughWeek) {
     // Oberon Mt. Power formula: ((avg * 6) + ((high + low) * 2) + ((win% * 200) * 2)) / 10
     const power = (avg * 6 + (high + low) * 2 + winPct * 200 * 2) / 10;
     const expected = (apW + apT / 2) / (teams.length - 1);
-    out[t.id] = { apW, apL, apT, expected, luck: wins - expected, avg, high, low, power };
+    // Luck = wins - all-play expected wins, plus two win-chance shifts (spread as in spreadFor):
+    // opp: the opponent fell short of (+) or beat (-) their own projection; own: your 0-point starters cost you (-).
+    let opp = 0, own = 0;
+    for (const w of weeks) {
+      const g = t.weeks[w], o = team[g.opp].weeks[w];
+      if (g.proj == null || o?.proj == null) continue; // needs box scores
+      const sd = spreadFor(Math.max(1, o.proj)), win = normCdf((g.score - g.oppScore) / sd);
+      opp += win - normCdf((g.score - o.proj) / sd);
+      own += normCdf((g.score - g.oppScore) / sd) - normCdf((g.score + g.lost - g.oppScore) / sd);
+    }
+    out[t.id] = { apW, apL, apT, expected, luckBase: wins - expected, luckOpp: opp, luckOwn: own, luck: wins - expected + opp + own, avg, high, low, power };
   }
   const ranked = Object.entries(out).sort((a, b) => b[1].power - a[1].power);
   ranked.forEach(([id], i) => (out[id].powerRank = i + 1));
@@ -294,6 +306,7 @@ for (const t of teams) {
     allPlayPct: r2(s.apW / (s.apW + s.apL + s.apT)),
     expectedWins: r1(s.expected),
     luck: r1(s.luck),
+    luckParts: [r1(s.luckBase), r1(s.luckOpp), r1(s.luckOwn)],
     avg: r1(s.avg),
     high: r2(s.high),
     low: r2(s.low),
@@ -479,6 +492,18 @@ const playerNote = (p) => {
   const result = g ? `; the team ${g.result === 'W' ? 'won' : g.result === 'L' ? 'lost' : 'tied'} ${fmt(g.score)}–${fmt(g.oppScore)} vs ${team[g.opp].name}` : '';
   return `${p.name} (${p.pos}${p.pro ? ', ' + p.pro : ''}) scored ${fmt(p.pts)} in week ${p.week}${result}`;
 };
+// vs projection: a starter's points minus ESPN's projection for that week. Busts skip kickers, defenses and
+// starters who scored 0 (those were out, which is the zero-starter part of luck, not a bust).
+const projNote = (p) => `${playerNote(p).replace(/;.*/, '')} against a projection of ${fmt(p.proj)} (${signed(p.pts - p.proj)})`;
+const boom = by(playerWeeks.filter((p) => p.proj > 0), (p) => p.pts - p.proj);
+const bust = by(playerWeeks.filter((p) => p.proj > 0 && p.pts > 0 && p.pos !== 'D/ST' && p.pos !== 'K'), (p) => p.proj - p.pts);
+// How a team's week compared with its own projection, for the awards that are mostly about luck.
+const weekNote = (id, w) => {
+  const g = team[id].weeks[w];
+  if (g?.proj == null) return '';
+  const d = g.score - g.proj;
+  return `${team[id].name} finished ${fmt(Math.abs(d))} ${d >= 0 ? 'above' : 'below'} their projection${g.zeros ? ` and had ${g.zeros} starter${g.zeros > 1 ? 's' : ''} score zero (${fmt(g.lost)} projected points)` : ''}`;
+};
 const bestPlayer = by(playerWeeks, (p) => p.pts);
 const worstStarter = by(playerWeeks.filter((p) => p.pos !== 'D/ST' && p.pos !== 'K'), (p) => -p.pts);
 const coach = by(teams, (t) => t.efficiency);
@@ -491,14 +516,16 @@ const awards = [
   { title: 'Lowest score', value: fmt(lo.score), teamId: lo.teamId, note: `Week ${lo.week} vs ${team[lo.opp].name}` },
   { title: 'Biggest blowout', value: `+${fmt(blow.ws - blow.ls)}`, teamId: blow.winner, note: `Week ${blow.week}: ${fmt(blow.ws)} to ${fmt(blow.ls)} over ${team[blow.loser].name}` },
   { title: 'Closest game', value: fmt(close.ws - close.ls), teamId: close.winner, note: `Week ${close.week}: edged ${team[close.loser].name}, ${fmt(close.ws)} to ${fmt(close.ls)}` },
-  { title: 'Most points in a loss', value: fmt(sadLoss.ls), teamId: sadLoss.loser, note: `Week ${sadLoss.week}, lost to ${team[sadLoss.winner].name}` },
-  { title: 'Ugliest win', value: fmt(ugly.ws), teamId: ugly.winner, note: `Week ${ugly.week}: won with just ${fmt(ugly.ws)}, beating ${team[ugly.loser].name} (${fmt(ugly.ls)})` },
+  { title: 'Most points in a loss', value: fmt(sadLoss.ls), teamId: sadLoss.loser, note: `Week ${sadLoss.week}, lost to ${team[sadLoss.winner].name}. ${[weekNote(sadLoss.winner, sadLoss.week), weekNote(sadLoss.loser, sadLoss.week)].filter(Boolean).join('; ')}` },
+  { title: 'Ugliest win', value: fmt(ugly.ws), teamId: ugly.winner, note: `Week ${ugly.week}: won with just ${fmt(ugly.ws)}, beating ${team[ugly.loser].name} (${fmt(ugly.ls)}). ${[weekNote(ugly.loser, ugly.week), weekNote(ugly.winner, ugly.week)].filter(Boolean).join('; ')}` },
   { title: 'Best player week', value: fmt(bestPlayer.pts), teamId: bestPlayer.teamId, note: playerNote(bestPlayer) },
   { title: 'Worst starter week', value: fmt(worstStarter.pts), teamId: worstStarter.teamId, note: playerNote(worstStarter) },
-  { title: 'Coach of the year', value: `${coach.efficiency}%`, teamId: coach.id, note: 'Highest share of the best possible lineup actually started' },
-  { title: awardName('Bench Cuck'), value: fmt(benchy.benchLeft), teamId: benchy.id, note: `Points short of the optimal lineup; ${benchy.optimalLosses} losses would have been wins` },
-  { title: 'Luckiest record', value: signed(lucky.luck), teamId: lucky.id, note: `${lucky.w}-${lucky.l} actual vs ${lucky.expectedWins} expected wins` },
-  { title: 'Unluckiest record', value: signed(unlucky.luck), teamId: unlucky.id, note: `${unlucky.w}-${unlucky.l} actual vs ${unlucky.expectedWins} expected wins` },
+  { title: 'Biggest boom', value: signed(boom.pts - boom.proj), teamId: boom.teamId, note: projNote(boom) },
+  { title: 'Biggest bust', value: signed(bust.pts - bust.proj), teamId: bust.teamId, note: projNote(bust) },
+  { title: 'Coach of the year', value: `${coach.efficiency}%`, teamId: coach.id, note: 'Highest share of the best possible lineup actually started. Starters who scored zero count against this, even though the luck score treats them as bad luck' },
+  { title: awardName('Bench Cuck'), value: fmt(benchy.benchLeft), teamId: benchy.id, note: `Points short of the optimal lineup; ${benchy.optimalLosses} losses would have been wins. Starters who scored zero count against this, even though the luck score treats them as bad luck` },
+  { title: 'Luckiest record', value: signed(lucky.luck), teamId: lucky.id, note: `${lucky.w}-${lucky.l} actual vs ${lucky.expectedWins} expected wins, ${signed(lucky.luckParts[1] + lucky.luckParts[2])} from opponents' weeks and zero-point starters` },
+  { title: 'Unluckiest record', value: signed(unlucky.luck), teamId: unlucky.id, note: `${unlucky.w}-${unlucky.l} actual vs ${unlucky.expectedWins} expected wins, ${signed(unlucky.luckParts[1] + unlucky.luckParts[2])} from opponents' weeks and zero-point starters` },
   { title: 'Waiver wire addict', value: String(tinkerer.moves), teamId: tinkerer.id, note: 'Waiver claims and free-agent pickups' },
 ];
 function signed(n) { return (n > 0 ? '+' : '') + n.toFixed(1); }
@@ -921,6 +948,7 @@ const boxSeasons = (() => {
 // schedule go back to the first season (2023, from the league's sheet). Player weeks and lineups need
 // box scores (ESPN seasons); ices earned come from box scores, or for 2023 from the sheet; roster moves come from ESPN's per-season counts; ice times
 // from every season in the league's ice log.
+let luckAllTime = []; // every season's luck per owner (all-play only: past seasons have no projections), for the Standings luck chart
 const awardsAllTime = (() => {
   const out = [];
   const span = (ys) => (ys.length > 1 ? `${ys[0]}–${ys.at(-1)}` : String(ys[0]));
@@ -957,8 +985,8 @@ const awardsAllTime = (() => {
   // Like the schedule, the lineup share needs a real sample: managers with at least half the most games.
   const maxLineupGames = Math.max(0, ...Object.values(lineups).map((l) => l.games));
   const coachAll = by(Object.values(lineups).filter((l) => l.games >= maxLineupGames / 2), (l) => l.pf / l.best);
-  add(coachAll, (l) => ({ title: 'Coach of the year', value: `${r1((l.pf / l.best) * 100)}%`, ...who(l.owner), note: `Highest share of the best possible lineup actually started, ${span([...l.years].sort())}` }));
-  add(by(Object.values(lineups), (l) => l.best - l.pf), (l) => ({ title: awardName('Bench Cuck'), value: fmt(l.best - l.pf), ...who(l.owner), note: `Points short of the optimal lineup, ${span([...l.years].sort())}; ${l.optimalLosses} losses would have been wins` }));
+  add(coachAll, (l) => ({ title: 'Coach of the year', value: `${r1((l.pf / l.best) * 100)}%`, ...who(l.owner), note: `Highest share of the best possible lineup actually started, ${span([...l.years].sort())}. Starters who scored zero count against this` }));
+  add(by(Object.values(lineups), (l) => l.best - l.pf), (l) => ({ title: awardName('Bench Cuck'), value: fmt(l.best - l.pf), ...who(l.owner), note: `Points short of the optimal lineup, ${span([...l.years].sort())}; ${l.optimalLosses} losses would have been wins. Starters who scored zero count against this` }));
 
   // Luck: actual wins against expected wins (the share of the league each weekly score beat), summed over every season.
   const luck = {};
@@ -974,6 +1002,7 @@ const awardsAllTime = (() => {
     }
   }
   const luckList = Object.values(luck).map((l) => ({ ...l, luck: l.w + l.t / 2 - l.expected }));
+  luckAllTime = luckList.map((l) => ({ name: who(l.owner).team, luck: r1(l.luck), w: l.w, l: l.l, t: l.t, expected: r1(l.expected), years: span([...l.years].sort()) }));
   const luckNote = (l) => `${l.w}-${l.l}${l.t ? `-${l.t}` : ''} actual vs ${r1(l.expected)} expected wins, ${span([...l.years].sort())}`;
   add(by(luckList, (l) => l.luck), (l) => ({ title: 'Luckiest record', value: signed(l.luck), ...who(l.owner), note: luckNote(l) }));
   add(by(luckList, (l) => -l.luck), (l) => ({ title: 'Unluckiest record', value: signed(l.luck), ...who(l.owner), note: luckNote(l) }));
@@ -1366,6 +1395,7 @@ const model = {
   wire,
   awards,
   awardsAllTime,
+  luckAllTime,
   seasons,
   allTime: allTimeList,
   h2h,
