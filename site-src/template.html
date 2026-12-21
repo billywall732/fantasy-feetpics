@@ -310,6 +310,26 @@ select { font: inherit; font-weight: 600; color: var(--ink); background: var(--s
 .game .vs { font-family: var(--font-display); font-size: 18px; color: var(--muted); font-weight: 900; letter-spacing: .08em; }
 .game.has-winner { border-top: 3px solid var(--accent); }
 .winbar { margin: 0 16px 14px; height: 8px; border-radius: 999px; background: color-mix(in oklab, var(--coral) 70%, var(--surface-solid)); overflow: hidden; display: flex; }
+.luck { padding: 10px 18px 12px; margin-top: 14px; }
+.lk-eq { margin-top: 4px; font-size: 13px; color: var(--muted); display: grid; grid-template-columns: minmax(220px, 1fr) 2fr; gap: 6px 32px; align-items: start; }
+.lk-eq .eq { font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: .02em; color: var(--ink); }
+.lk-eq p { margin: 4px 0 0; }
+.lk-eq dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0; }
+.lk-eq dt { font-weight: 800; color: var(--ink); text-align: right; }
+.lk-eq dd { margin: 0; }
+@media (max-width: 700px) { .lk-eq { grid-template-columns: 1fr; } }
+#luck-scope { margin-top: 14px; }
+.lk-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--muted); padding: 4px 0 8px; border-bottom: 1px solid var(--line); }
+.lk-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.lk-row { display: grid; grid-template-columns: minmax(90px, 200px) 1fr 52px; align-items: center; gap: 12px; padding: 5px 0; font-size: 13px; border-bottom: 1px solid color-mix(in oklab, var(--line) 55%, transparent); }
+.lk-row:last-of-type { border-bottom: 0; }
+.lk-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.lk-row b { text-align: right; font-variant-numeric: tabular-nums; }
+.lk-bar { position: relative; height: 18px; background: linear-gradient(to right, color-mix(in oklab, var(--line) 70%, transparent) 1px, transparent 1px) 50% 0 / calc(var(--u) * 1%) 100% repeat-x; }
+.lk-bar::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; margin-left: -.5px; background: var(--muted); opacity: .6; }
+.lk-bar i { position: absolute; top: 3px; height: 12px; border-radius: 2px; box-shadow: 0 0 0 1px var(--surface-solid); }
+.lk-foot { display: grid; grid-template-columns: minmax(90px, 200px) 1fr 52px; gap: 12px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding-top: 6px; border-top: 1px solid var(--line); }
+.lk-foot div { display: flex; justify-content: space-between; }
 .winbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--lime)); }
 .winodds { display: flex; justify-content: space-between; margin: -8px 16px 12px; font-size: 12px; font-weight: 700; color: var(--muted); }
 .game details { border-top: 1px solid var(--line); }
@@ -358,9 +378,9 @@ td.top3 div:first-child b { color: var(--gold); }
 .board th:first-child { width: 26px; }
 .board td { border: 0; padding: 0; vertical-align: top; }
 .board .rd { font-family: var(--font-display); font-weight: 900; font-size: 16px; color: var(--muted); padding-right: 4px; text-align: right; vertical-align: middle; }
-.pick { position: relative; display: grid; gap: 1px; padding: 5px 6px; border-radius: 6px; background: color-mix(in oklab, var(--c, var(--line)) 9%, var(--surface-solid)); border: 1px solid var(--line); border-left: 4px solid var(--c, var(--line)); font-size: 12px; min-height: 60px; min-width: 0; transition: transform .15s, box-shadow .15s; }
+.pick { position: relative; display: grid; gap: 1px; padding: 5px 6px; border-radius: 6px; background: color-mix(in oklab, var(--c, var(--line)) 9%, var(--surface-solid)); border: 1px solid var(--line); border-left: 4px solid var(--c, var(--line)); font-size: 12px; height: 78px; min-width: 0; grid-template-rows: auto 1fr auto; overflow: hidden; transition: transform .15s, box-shadow .15s; }
 .pick:hover { transform: scale(1.04); box-shadow: var(--shadow-hover); z-index: 2; }
-.pick b { font-weight: 700; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
+.pick b { font-weight: 700; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pick small { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 11px; }
 .pick .tag { position: absolute; top: 2px; right: 4px; font-size: 13px; }
 .pick.steal { box-shadow: 0 0 0 2px var(--lime); }
@@ -884,9 +904,21 @@ nav.tabs .tablist a .emoji { display: none; }
       <div class="block">
         <div class="block-head">
           <h2>Standings</h2>
-          <p>All-play is the record you'd have playing every team every week. Luck is actual wins minus the wins that record predicts. 🍀 lucky, 💀 cursed.</p>
+          <p>All-play is the record you'd have playing every team every week. Luck is actual wins minus the wins that record predicts, adjusted for opponents who fell short of (or beat) their own projections and for your starters who scored zero. 🍀 lucky, 💀 cursed.</p>
         </div>
         <div class="panel scroll"><table id="standings-table"></table></div>
+      </div>
+      <div class="block" id="luck-block">
+        <div class="block-head">
+          <h2>Luck</h2>
+          <p id="luck-blurb"></p>
+        </div>
+        <div class="lk-eq" id="luck-eq"></div>
+        <div class="chips" id="luck-scope" role="group" aria-label="Luck for">
+          <button class="chip" aria-pressed="true" data-k="season">📅 This season</button>
+          <button class="chip" aria-pressed="false" data-k="all">🏛️ All-time</button>
+        </div>
+        <div class="panel luck" id="luck-chart" aria-label="Luck breakdown by team"></div>
       </div>
       <div class="block" id="whatif-block">
         <div class="block-head">
@@ -1266,7 +1298,7 @@ $('tabs').innerHTML = VIEWS.map(([id, label, icon]) => `<a href="#${id}" data-vi
 let currentView = 'standings';
 // Each tab is built the first time it's opened, so the first load only builds Standings.
 const RENDER = {
-  standings: () => { renderStandingsTable(); renderWhatIf(); renderChips(); renderHeat(); renderHighsLows(); },
+  standings: () => { renderStandingsTable(); renderLuck(); renderWhatIf(); renderChips(); renderHeat(); renderHighsLows(); },
   matchups: () => renderMatchups(),
   ice: () => renderIce(),
   power: () => renderPower(),
@@ -1475,6 +1507,39 @@ function renderStandingsTable() {
     if (i === L.playoffTeams - 1) rows += `<tr class="cutline"><td colspan="8"><div><span>🎟️ Playoff line</span></div></td></tr>`;
   });
   $('standings-table').innerHTML = `<thead><tr><th>Seed</th><th>Team</th><th class="r">Record</th><th class="r">Points for</th><th class="r">Against</th><th class="r">Streak</th><th class="r">All-play</th><th class="r">Luck</th></tr></thead><tbody>${rows}</tbody>`;
+}
+
+// Luck as a diverging bar per team: wins above (right) or below (left) what the scores deserve, split by cause.
+const LUCK_PARTS = [['Scores vs the league', 'var(--accent)'], ["Opponent's week", 'var(--gold)'], ['Your zero-point starters', 'var(--coral)']];
+let luckScope = 'season';
+$('luck-scope').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  luckScope = b.dataset.k;
+  for (const c of $('luck-scope').children) c.setAttribute('aria-pressed', String(c.dataset.k === luckScope));
+  renderLuck();
+});
+function renderLuck() {
+  const sum = (a) => a.reduce((x, y) => x + y, 0), all = luckScope === 'all';
+  // All-time is the all-play part only (past seasons have no projections), summed over every season.
+  const rows = (all ? D.luckAllTime.map((t) => ({ ...t, luckParts: [t.luck, 0, 0], sub: `${t.w}-${t.l}${t.t ? '-' + t.t : ''} actual vs ${t.expected} expected, ${t.years}` }))
+    : D.teams.map((t) => ({ ...t, sub: '' }))).sort((a, b) => b.luck - a.luck);
+  const max = Math.max(1, ...rows.map((t) => Math.max(sum(t.luckParts.filter((v) => v > 0)), -sum(t.luckParts.filter((v) => v < 0)))));
+  const bars = rows.map((t) => {
+    let pos = 0, neg = 0;
+    const segs = t.luckParts.map((v, i) => {
+      const w = Math.abs(v) / max * 50, left = v >= 0 ? 50 + pos : 50 - neg - w;
+      if (v >= 0) pos += w; else neg += w;
+      return `<i style="left:${left}%;width:${w}%;background:${all ? (v < 0 ? 'var(--bad)' : 'var(--good)') : LUCK_PARTS[i][1]}" title="${esc(LUCK_PARTS[i][0])}: ${signed(v)}"></i>`;
+    }).join('');
+    return `<div class="lk-row" ${t.sub ? `title="${esc(t.sub)}"` : ''}><span class="lk-name">${esc(t.name)}</span><div class="lk-bar">${segs}</div><b class="${sgnClass(t.luck)}">${signed(t.luck)}</b></div>`;
+  }).join('');
+  const dl = (rows) => `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+  $('luck-blurb').textContent = all ? 'Wins above or below what your scores deserved, over every season.' : 'Wins above or below what your scores deserved, this season.';
+  const eq = (formula, note, defs) => `<div class="lk-eq-l"><div class="eq">${formula}</div><p>${note}</p></div>${dl(defs)}`;
+  $('luck-eq').innerHTML = all
+    ? eq('Luck = W − E', 'Summed over every season. Past seasons have no projections, so there is no opponent or injury adjustment.', [['W', 'actual wins (a tie counts as half)'], ['E', 'expected wins: each week, the share of the league you outscored, added up']])
+    : eq('Luck = W − E + O − Z', 'Your own overperformance is skill, not luck, so it is not counted.', [['W', 'actual wins (a tie counts as half)'], ['E', 'expected wins: each week, the share of the league you outscored, added up'], ['O', 'opponent adjustment: win chance gained when your opponent fell short of their own projection (lost when they beat it)'], ['Z', 'win chance lost to your starters who scored zero']]);
+  $('luck-chart').innerHTML = `${all ? '' : `<div class="lk-key">${LUCK_PARTS.map(([n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join('')}</div>`}<div style="--u:${50 / max}">${bars}</div><div class="lk-foot"><span></span><div><span>← Unluckier</span><span>0</span><span>Luckier →</span></div><span></span></div>`;
 }
 
 /* ---------- What if: schedule swap ---------- */
@@ -2113,7 +2178,7 @@ function renderDraft() {
 const AWARD_STYLE = {
   'Top score of the season': ['🚀', 'var(--accent)'], 'Lowest score': ['🪫', 'var(--ice)'], 'Biggest blowout': ['💥', 'var(--coral)'],
   'Closest game': ['😬', 'var(--gold)'], 'Most points in a loss': ['😭', 'var(--violet)'], 'Ugliest win': ['🙈', 'var(--lime)'],
-  'Best player week': ['⭐', 'var(--gold)'], 'Worst starter week': ['🥔', 'var(--bad)'], 'Coach of the year': ['🧠', 'var(--accent)'],
+  'Best player week': ['⭐', 'var(--gold)'], 'Biggest boom': ['📈', 'var(--good)'], 'Biggest bust': ['📉', 'var(--bad)'], 'Worst starter week': ['🥔', 'var(--bad)'], 'Coach of the year': ['🧠', 'var(--accent)'],
   'Bench Cuck': ['🪑', 'var(--violet)'], 'Luckiest record': ['🍀', 'var(--lime)'], 'Unluckiest record': ['💀', 'var(--bad)'],
   'Waiver wire addict': ['🛒', 'var(--ice)'], 'Used Car Salesman': ['🚗', 'var(--violet)'], 'Fastest ice': ['⚡', 'var(--ice)'], 'Slowest ice': ['🐢', 'var(--ice)'], 'Most ices': ['🧊', 'var(--ice)'],
   'Easiest schedule': ['🛋️', 'var(--lime)'], 'Hardest schedule': ['🧗', 'var(--coral)'],
@@ -2128,6 +2193,8 @@ const AWARD_DESC = {
   'Ugliest win': 'Lowest score that still won',
   'Best player week': 'Most points by one starter in a single week',
   'Worst starter week': 'Fewest points by one starter in a single week (kickers and defenses not counted)',
+  'Biggest boom': "Most points above ESPN's projection by one starter in a week",
+  'Biggest bust': "Most points below ESPN's projection by one starter in a week (kickers, defenses and starters who scored 0 not counted)",
   'Coach of the year': 'Best at starting the right players',
   'Bench Cuck': 'Most points left sitting on the bench',
   'Luckiest record': 'Most wins above what their scores deserve',
@@ -2146,6 +2213,7 @@ const AWARD_ROWS = [
   ['Margins', ['Biggest blowout', 'Closest game']],
   ['Wrong side of the result', ['Most points in a loss', 'Ugliest win']],
   ['Player weeks', ['Best player week', 'Worst starter week']],
+  ['Against the projection', ['Biggest boom', 'Biggest bust']],
   ['Lineups', ['Coach of the year', 'Bench Cuck']],
   ['Luck', ['Luckiest record', 'Unluckiest record']],
   ['Schedule', ['Easiest schedule', 'Hardest schedule']],
