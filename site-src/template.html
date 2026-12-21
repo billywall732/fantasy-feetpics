@@ -318,15 +318,6 @@ select { font: inherit; font-weight: 600; color: var(--ink); background: var(--s
 .lk-eq dt { font-weight: 800; color: var(--ink); text-align: right; }
 .lk-eq dd { margin: 0; }
 @media (max-width: 700px) { .lk-eq { grid-template-columns: minmax(0, 1fr); } }
-/* Phones: name and total on one line, the bar full width under them (side by side the bar shrinks to nothing) */
-@media (max-width: 600px) {
-  .lk-row { grid-template-columns: 1fr auto; gap: 3px 10px; padding: 8px 0; }
-  .lk-name { grid-column: 1; grid-row: 1; }
-  .lk-row b { grid-column: 2; grid-row: 1; }
-  .lk-bar { grid-column: 1 / -1; grid-row: 2; }
-  .lk-foot { grid-template-columns: 1fr; }
-  .lk-foot > span { display: none; }
-}
 #luck-scope { margin-top: 14px; }
 .lk-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--muted); padding: 4px 0 8px; border-bottom: 1px solid var(--line); }
 .lk-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
@@ -338,7 +329,17 @@ select { font: inherit; font-weight: 600; color: var(--ink); background: var(--s
 .lk-bar::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; margin-left: -.5px; background: var(--muted); opacity: .6; }
 .lk-bar i { position: absolute; top: 3px; height: 12px; border-radius: 2px; box-shadow: 0 0 0 1px var(--surface-solid); }
 .lk-foot { display: grid; grid-template-columns: minmax(90px, 200px) 1fr 52px; gap: 12px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding-top: 6px; border-top: 1px solid var(--line); }
-.lk-foot div { display: flex; justify-content: space-between; }
+.lk-foot div { display: grid; grid-template-columns: 1fr auto 1fr; }
+.lk-foot div span:last-child { text-align: right; }
+/* Phones: name and total on one line, the bar full width under them (side by side the bar shrinks to nothing) */
+@media (max-width: 600px) {
+  .lk-row { grid-template-columns: 1fr auto; gap: 3px 10px; padding: 8px 0; }
+  .lk-name { grid-column: 1; grid-row: 1; }
+  .lk-row b { grid-column: 2; grid-row: 1; }
+  .lk-bar { grid-column: 1 / -1; grid-row: 2; }
+  .lk-foot { grid-template-columns: 1fr; }
+  .lk-foot > span { display: none; }
+}
 .winbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--lime)); }
 .winodds { display: flex; justify-content: space-between; margin: -8px 16px 12px; font-size: 12px; font-weight: 700; color: var(--muted); }
 .game details { border-top: 1px solid var(--line); }
