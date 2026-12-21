@@ -1404,7 +1404,7 @@ $('bottom-nav').innerHTML = PRIMARY.map((id) => {
   const [, , icon] = VIEWS.find(([v]) => v === id);
   return `<a href="#${id}" data-view="${id}"><i class="emoji" aria-hidden="true">${icon}</i><span>${SHORT[id]}</span></a>`;
 }).join('') + `<button type="button" id="more-btn" aria-expanded="false" aria-controls="more-sheet"><i class="emoji" aria-hidden="true" id="more-icon">☰</i><span id="more-label">More</span></button>`;
-$('more-grid').innerHTML = (PO ? [['playoffs', 'Playoffs', '🏆']] : []).concat(VIEWS.filter(([v]) => !PRIMARY.includes(v))).map(([id, label, icon]) =>
+$('more-grid').innerHTML = VIEWS.filter(([v]) => !PRIMARY.includes(v)).map(([id, label, icon]) =>
   `<a href="#${id}" data-view="${id}"><i class="emoji" aria-hidden="true">${icon}</i><span>${label}</span></a>`).join('');
 $('more-toggles').innerHTML = `<button type="button" class="theme-btn" data-proxy="theme-btn"></button><button type="button" class="theme-btn" data-proxy="fx-btn"></button>`
   + `<a class="theme-btn cover-btn" href="index.html?cover"><span class="emoji">🏟️</span><span>Back to cover page</span></a>`;
