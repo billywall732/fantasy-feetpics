@@ -255,6 +255,29 @@ select { font: inherit; font-weight: 600; color: var(--ink); background: var(--s
 .weekbar button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .weekbar button.future { color: var(--muted); font-weight: 400; border-style: dashed; }
 .weekbar button.live { border-color: var(--coral); }
+#match-mode { margin: 0 0 14px; }
+.br-banner { margin: 0 0 14px; padding: 12px 16px; font-size: 14px; }
+.br-banner b { font-weight: 800; }
+.br-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; align-items: start; margin: 8px 0 22px; }
+.br-col { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.br-round { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; color: var(--muted); }
+.br-round b { font-family: var(--font-display); font-size: 17px; letter-spacing: .02em; text-transform: uppercase; color: var(--ink); }
+.br-game { padding: 10px 12px 12px; display: grid; gap: 6px; }
+.br-tag { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.br-game.title { box-shadow: 0 0 0 2px var(--gold); }
+.br-side { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; border-left: 4px solid transparent; background: color-mix(in oklab, var(--line) 25%, transparent); }
+.br-side.won { border-left-color: var(--good); background: color-mix(in oklab, var(--good) 12%, var(--surface-solid)); }
+.br-side.won .br-name { font-weight: 800; }
+.br-side.out { opacity: .6; }
+.br-side.tbd { grid-template-columns: 24px minmax(0, 1fr); color: var(--muted); font-style: italic; }
+.br-side.tbd .br-name { white-space: normal; }
+.br-seed { font-size: 11px; font-weight: 800; color: var(--muted); text-align: center; }
+.br-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.br-side small { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.br-side b { font-variant-numeric: tabular-nums; min-width: 50px; text-align: right; }
+.br-prob { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.br-prob div { height: 6px; border-radius: 3px; background: color-mix(in oklab, var(--line-strong) 80%, var(--surface-solid)); overflow: hidden; }
+.br-prob i { display: block; height: 100%; background: var(--accent); }
 
 .pos { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--ink-2); }
 .pos::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: var(--c, var(--muted)); }
@@ -1023,7 +1046,18 @@ nav.tabs .tablist a .emoji { display: none; }
     </section>
 
     <section class="view" id="view-matchups" hidden>
-      <div class="block">
+      <div class="chips" id="match-mode" role="group" aria-label="Matchups view" hidden>
+        <button class="chip" aria-pressed="true" data-k="week">🏈 Week by week</button>
+        <button class="chip" aria-pressed="false" data-k="bracket">🏆 Playoff bracket</button>
+      </div>
+      <div class="block" id="playoffs" hidden>
+        <div class="block-head">
+          <h2>Playoff bracket</h2>
+          <p id="bracket-note"></p>
+        </div>
+        <div id="bracket"></div>
+      </div>
+      <div class="block" id="week-block">
         <div class="block-head">
           <h2 id="matchups-title">Matchups</h2>
           <p id="matchups-note"></p>
@@ -1205,6 +1239,7 @@ nav.tabs .tablist a .emoji { display: none; }
 const D = /*__DATA__*/null;
 const L = D.league;
 const T = Object.fromEntries(D.teams.map((t) => [t.id, t]));
+const PO = D.playoffs; // playoff bracket data (null before the playoffs)
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const f2 = (n) => Number(n).toFixed(2);
 const f1 = (n) => Number(n).toFixed(1);
@@ -1329,7 +1364,7 @@ function trackView(id) {
   else window.addEventListener('load', () => setTimeout(send, 0), { once: true });
 }
 // Links into the middle of a tab: #punishments opens League Rules at that section.
-const ANCHORS = { punishments: 'rules' };
+const ANCHORS = { punishments: 'rules', playoffs: 'matchups' };
 function show(id) {
   const anchor = ANCHORS[id] ? id : null;
   if (anchor) id = ANCHORS[id];
@@ -1351,6 +1386,7 @@ function show(id) {
   updateBottomNav(id);
   trackView(id);
   requestAnimationFrame(markScrollers);
+  if (anchor === 'playoffs' && PO) setMatchMode('bracket');
   if (anchor) requestAnimationFrame(() => $(anchor)?.scrollIntoView({ block: 'start' }));
 }
 window.addEventListener('hashchange', () => {
@@ -1368,7 +1404,7 @@ $('bottom-nav').innerHTML = PRIMARY.map((id) => {
   const [, , icon] = VIEWS.find(([v]) => v === id);
   return `<a href="#${id}" data-view="${id}"><i class="emoji" aria-hidden="true">${icon}</i><span>${SHORT[id]}</span></a>`;
 }).join('') + `<button type="button" id="more-btn" aria-expanded="false" aria-controls="more-sheet"><i class="emoji" aria-hidden="true" id="more-icon">☰</i><span id="more-label">More</span></button>`;
-$('more-grid').innerHTML = VIEWS.filter(([v]) => !PRIMARY.includes(v)).map(([id, label, icon]) =>
+$('more-grid').innerHTML = (PO ? [['playoffs', 'Playoffs', '🏆']] : []).concat(VIEWS.filter(([v]) => !PRIMARY.includes(v))).map(([id, label, icon]) =>
   `<a href="#${id}" data-view="${id}"><i class="emoji" aria-hidden="true">${icon}</i><span>${label}</span></a>`).join('');
 $('more-toggles').innerHTML = `<button type="button" class="theme-btn" data-proxy="theme-btn"></button><button type="button" class="theme-btn" data-proxy="fx-btn"></button>`
   + `<a class="theme-btn cover-btn" href="index.html?cover"><span class="emoji">🏟️</span><span>Back to cover page</span></a>`;
@@ -1860,7 +1896,49 @@ function renderReport(w) {
       <td class="r">${g.ices ? `<span class="pill ice">🧊 ${g.ices}</span>` : '<span class="note">0</span>'}</td></tr>`;
   }).join('')}</tbody>`;
 }
-function renderMatchups() { renderWeekbar(); renderGames(); }
+/* ---------- Playoff bracket ---------- */
+const brMoney = (n) => '$' + n.toLocaleString('en-US');
+const brSide = (s, g) => {
+  if (!s.id) return `<div class="br-side tbd"><span class="br-seed">?</span><span class="br-name">${s.want === 'L' ? 'Loser' : 'Winner'} of ${esc(s.ref.map((id) => T[id].name).join(' / '))}</span></div>`;
+  const won = g.winner === s.id, parts = s.scores.every((v) => v == null) ? '' : s.scores.map((v) => (v == null ? '–' : f1(v))).join(' + ');
+  return `<div class="br-side${won ? ' won' : g.winner ? ' out' : ''}"><span class="br-seed">${s.seed}</span><span class="br-name">${esc(T[s.id].name)}</span><small>${parts}</small><b>${s.total == null ? '' : f2(s.total)}</b></div>`;
+};
+function brGame(g) {
+  const [a, b] = g.sides;
+  const tag = g.title ? `🏆 Title game${PO.prizes ? ` · ${brMoney(PO.prizes.first)} wins, ${brMoney(PO.prizes.second)} runner-up` : ''}`
+    : g.bowl ? '🚽 Toilet bowl · the loser takes last place' : g.placeholder ? 'Projected pairing' : '';
+  const prob = g.prob == null ? '' : `<div class="br-prob" title="ESPN's win chance from the score and the points still to play"><span>${g.prob}%</span><div><i style="width:${g.prob}%"></i></div><span>${100 - g.prob}%</span></div>`;
+  return `<div class="panel br-game${g.title ? ' title' : ''}">${tag ? `<span class="br-tag">${tag}</span>` : ''}${brSide(a, g)}${brSide(b, g)}${prob}</div>`;
+}
+function renderBracket() {
+  const stateLabel = { final: 'Final', live: '<span class="live-dot"></span>Live', upcoming: 'Upcoming' };
+  const section = (key, title) => {
+    const cols = PO.rounds.map((r) => {
+      const gs = r.games.filter((g) => g.bracket === key);
+      return gs.length ? `<div class="br-col"><div class="br-round"><b>Round ${r.round}</b><span>Weeks ${r.weeks.join('–')} · ${stateLabel[r.state]}</span></div>${gs.map(brGame).join('')}</div>` : '';
+    }).join('');
+    return `<h3 class="sub-h">${title}</h3><div class="br-grid">${cols}</div>`;
+  };
+  const pz = PO.prizes;
+  const banner = PO.champion ? `<div class="panel br-banner">🏆 <b>${esc(T[PO.champion].name)}</b> win it all${pz ? `, ${brMoney(pz.first)}` : ''}. <b>${esc(T[PO.runnerUp].name)}</b> take second${pz ? `, ${brMoney(pz.second)}` : ''}.</div>`
+    : pz ? `<div class="panel br-banner">💰 Pot ${brMoney(pz.pot)}: ${brMoney(pz.first)} to the champion, ${brMoney(pz.second)} to the runner-up.</div>` : '';
+  $('bracket-note').textContent = 'Seeds 1–4 play for the title (1 v 4, 2 v 3). Everyone else plays the consolation ladder. Each round is two weeks added together; a tie goes to the higher seed. ESPN adds round 2 once round 1 ends, so until then the pairings are projected.';
+  $('bracket').innerHTML = banner + section('winners', 'Winners bracket') + section('consolation', 'Consolation ladder');
+}
+// "Week by week" or "Playoff bracket". The bracket opens first once the playoffs have started.
+function setMatchMode(m) {
+  for (const c of $('match-mode').children) c.setAttribute('aria-pressed', String(c.dataset.k === m));
+  const b = m === 'bracket';
+  $('playoffs').hidden = !b; $('week-block').hidden = b; $('report-block').hidden = b;
+  if (b) renderBracket();
+  requestAnimationFrame(markScrollers);
+}
+$('match-mode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setMatchMode(b.dataset.k); });
+function renderMatchups() {
+  renderWeekbar(); renderGames();
+  $('match-mode').hidden = !PO;
+  setMatchMode(PO && L.currentWeek > L.regWeeks ? 'bracket' : 'week');
+}
 
 /* ---------- Ice ---------- */
 const iceOwner = (id) => D.owners[id]?.name ?? '';
