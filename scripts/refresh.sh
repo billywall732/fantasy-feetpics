@@ -14,6 +14,10 @@ echo "Refresh started by: $SOURCE"
 npm ci --silent --no-audit --no-fund
 
 publish() {
+  # Injury status by week: ESPN only gives it as of now, so the build keeps a saved copy on gh-pages (see build.mjs).
+  if git fetch -q origin gh-pages 2>/dev/null && git show origin/gh-pages:injury-status.json > /tmp/injury-status.json 2>/dev/null; then
+    mkdir -p data && cp /tmp/injury-status.json data/injury-status.json
+  fi
   if ! node fetch.mjs || ! node build.mjs; then
     echo "::warning::Refresh failed at $(date -u +%H:%M) UTC"
     return 1
