@@ -147,6 +147,26 @@ function gameState(sp, proTeamId) {
   if (NOW >= k + GAME_LENGTH) return { status: 'final', left: 0, kickoff: k };
   return { status: 'live', left: Math.max(0.05, 1 - (NOW - k) / (3.1 * 3600e3)), kickoff: k };
 }
+// ---------- Injury status by week ----------
+// ESPN only reports a player's injury status as of now, so each private build saves it, for the week in progress, for every
+// rostered player whose game hasn't kicked off yet, then leaves it frozen: week -> { playerId: [status, teamId, slot] }.
+// Healthy players aren't stored. scripts/refresh.sh restores the file from gh-pages before the build and the build
+// publishes it back (site/injury-status.json); the public copy never gets it.
+const INJ_FILE = 'data/injury-status.json';
+const injuries = existsSync(new URL(INJ_FILE, import.meta.url)) ? read(INJ_FILE) : {};
+if (!PUBLIC && !doneWeeks.includes(currentWeek)) {
+  // Box scores carry no injury status, so read it from each team's current roster (the week in progress).
+  const saved = (injuries[currentWeek] ??= {});
+  for (const t of cur.teams) for (const e of t.roster.entries) {
+    const p = e.playerPoolEntry.player;
+    if (gameState(currentWeek, p.proTeamId).status !== 'pre') continue; // kicked off: keep what was saved
+    if (p.injuryStatus && !['ACTIVE', 'NORMAL'].includes(p.injuryStatus)) saved[e.playerId] = [p.injuryStatus, t.id, e.lineupSlotId];
+    else delete saved[e.playerId];
+  }
+}
+if (!PUBLIC) {
+  writeFileSync(new URL(INJ_FILE, import.meta.url), JSON.stringify(injuries));
+}
 // Normal CDF, for win chances from projected margin and remaining uncertainty.
 function normCdf(x) {
   const t = 1 / (1 + 0.3275911 * Math.abs(x) / Math.SQRT2);
@@ -1443,6 +1463,7 @@ let json = JSON.stringify(model).replace(/</g, '\\u003c');
 Object.keys(owners).forEach((id, i) => { json = json.split(id).join(`o${i + 1}`); });
 if (/\{[0-9A-F]{8}-[0-9A-F]{4}-/i.test(json)) throw new Error('An ESPN account ID is still in the page data.');
 mkdirSync(out(''), { recursive: true });
+if (!PUBLIC) writeFileSync(out('injury-status.json'), JSON.stringify(injuries));
 // The full site is app.html; index.html is the landing page in front of it.
 const appHtml = template.replace('/*__DATA__*/null', json);
 writeFileSync(out('app.html'), appHtml);

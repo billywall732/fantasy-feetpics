@@ -314,10 +314,19 @@ select { font: inherit; font-weight: 600; color: var(--ink); background: var(--s
 .lk-eq { margin-top: 4px; font-size: 13px; color: var(--muted); display: grid; grid-template-columns: minmax(220px, 1fr) 2fr; gap: 6px 32px; align-items: start; }
 .lk-eq .eq { font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: .02em; color: var(--ink); }
 .lk-eq p { margin: 4px 0 0; }
-.lk-eq dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0; }
+.lk-eq dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; margin: 0; }
 .lk-eq dt { font-weight: 800; color: var(--ink); text-align: right; }
 .lk-eq dd { margin: 0; }
-@media (max-width: 700px) { .lk-eq { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .lk-eq { grid-template-columns: minmax(0, 1fr); } }
+/* Phones: name and total on one line, the bar full width under them (side by side the bar shrinks to nothing) */
+@media (max-width: 600px) {
+  .lk-row { grid-template-columns: 1fr auto; gap: 3px 10px; padding: 8px 0; }
+  .lk-name { grid-column: 1; grid-row: 1; }
+  .lk-row b { grid-column: 2; grid-row: 1; }
+  .lk-bar { grid-column: 1 / -1; grid-row: 2; }
+  .lk-foot { grid-template-columns: 1fr; }
+  .lk-foot > span { display: none; }
+}
 #luck-scope { margin-top: 14px; }
 .lk-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--muted); padding: 4px 0 8px; border-bottom: 1px solid var(--line); }
 .lk-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
